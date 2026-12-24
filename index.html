@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>የቅመሞች ጓደኛ</title>
+<meta name="claude:search" content="An Amharic mobile app for Ethiopians in Saudi Arabia: an Arabic phrasebook with audio and Arabic food recipes with ingredient names. Users search, listen, copy, save and tick off cooking steps.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;800&family=Noto+Naskh+Arabic:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{em:'#0D5C46',gold:'#D4A373',bg:'var(--bg)',card:'var(--card)',ink:'var(--ink)',accent:'var(--accent)'}}}}</script>
+<style>
+:root{--bg:#F9FAFB;--card:#fff;--ink:#17261f;--accent:#0D5C46;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1714;--card:#19241f;--ink:#eef4f1;--accent:#7fd3b6}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1714;--card:#19241f;--ink:#eef4f1;--accent:#7fd3b6}
+body{font-family:'Noto Sans Ethiopic',sans-serif;background:var(--bg);color:var(--ink)}
+.ar{font-family:'Noto Naskh Arabic',serif;direction:rtl;unicode-bidi:isolate}
+.box{background:var(--card);border:1px solid rgba(128,128,128,.18);border-radius:18px;padding:14px}
+.chip{white-space:nowrap;border-radius:99px;padding:7px 14px;font-size:14px;border:1px solid rgba(13,92,70,.3)}
+.on{background:#0D5C46;color:#fff}
+.btn{background:#0D5C46;color:#fff;border-radius:99px;padding:6px 14px;font-size:14px}
+.band{height:8px;background:repeating-linear-gradient(90deg,#D4A373 0 12px,#0D5C46 12px 18px,#b5482f 18px 24px,#0D5C46 24px 30px)}
+</style>
+</head>
+<body>
+<div class="max-w-md mx-auto pb-28">
+<header class="bg-em text-white px-5 pt-5 pb-4">
+<h1 class="text-2xl font-extrabold">የቅመሞች ጓደኛ 🌿</h1>
+<p class="text-sm opacity-90">በሳዑዲ ኑሮዎን በዓረብኛ ያቅልሉ</p>
+<input id="q" type="search" placeholder="ቃል ወይም ምግብ ይፈልጉ…" aria-label="ፈልግ" class="mt-3 w-full rounded-full px-4 py-3 bg-white text-gray-900 outline-none focus:ring-4 ring-gold">
+</header>
+<div class="band"></div>
+<main id="view" class="p-4 space-y-3"></main>
+</div>
+<nav id="nav" class="fixed bottom-0 inset-x-0 bg-card border-t border-gray-500/20 grid grid-cols-4 max-w-md mx-auto" style="padding-bottom:env(safe-area-inset-bottom,0px)"></nav>
+<div id="modal" class="fixed inset-0 z-20 bg-black/50 hidden items-end justify-center" role="dialog" aria-modal="true"><div id="sheet" class="bg-bg w-full max-w-md max-h-[90%] overflow-y-auto rounded-t-3xl p-5 space-y-3"></div></div>
+<div id="toast" role="status" class="fixed bottom-24 inset-x-6 z-30 mx-auto max-w-sm rounded-xl bg-gray-900 text-white text-sm text-center p-3 hidden"></div>
+<script>
+const CATS={k:'ኩሽና',c:'ጽዳት',s:'ግብይት',h:'ሆስፒታል',e:'ድንገተኛ',w:'ሥራ'};
+// category|አማርኛ|عربي|አነባበብ
+const P=`k|ምን ላብስል?|وش أطبخ اليوم؟|ወሽ አጥበኽ አልዮም?
+k|ምግቡ ተዘጋጅቷል|الأكل جاهز|አል-አክል ጃሂዝ
+k|ጨው አልቋል|الملح خلص|አል-ሚልህ ኸለስ
+k|ውሃ አፍዪ|اغلي الماء|እግሊ አል-ማእ
+c|ቤቱን አጸዳለሁ|بنظف البيت|ባነዚፍ አል-በይት
+c|ልብሶቹን አጥቢ|اغسلي الملابس|እግሲሊ አል-መላቢስ
+c|ሳሙናው የት ነው?|وين الصابون؟|ወይን አስ-ሳቡን?
+s|ዋጋው ስንት ነው?|بكم هذا؟|ቢከም ሃዛ?
+s|በጣም ውድ ነው|مرة غالي|መራ ጋሊ
+s|ቀንስልኝ|خفّض لي السعر|ኸፊድ ሊ አስ-ሲዕር
+h|አሞኛል|أنا تعبان|አና ተዕባን (ለሴት፦ ተዕባና)
+h|ራሴን ያመኛል|راسي يعورني|ራሲ የዐውርኒ
+h|ትኩሳት አለብኝ|عندي حرارة|ዒንዲ ሐራራ
+h|ሐኪም እፈልጋለሁ|أبغى دكتور|አብጋ ዱክቶር
+e|እርዱኝ!|ساعدوني!|ሳዒዱኒ!
+e|ፖሊስ ጥሩ|اتصلوا بالشرطة|ኢተሲሉ ቢሽ-ሹርጣ
+e|አምቡላንስ ጥሩ (997)|اتصلوا بالإسعاف|ኢተሲሉ ቢል-ኢስዓፍ
+w|ደመወዜን እፈልጋለሁ|أبغى راتبي|አብጋ ራቲቢ
+w|ዕረፍት እፈልጋለሁ|أبغى إجازة|አብጋ ኢጃዛ
+w|ስልክ መደወል እፈልጋለሁ|أبغى أتصل بأهلي|አብጋ አተሲል ቢአህሊ`.split('\n').map((l,i)=>{const[c,am,ar,ph]=l.split('|');return{id:'p'+i,c,am,ar,ph,pro:c=='w'}});
+const I={chicken:'ዶሮ:دجاج',rice:'ሩዝ:رز',meat:'የበግ ሥጋ:لحم غنم',tom:'ቲማቲም:طماطم',on:'ሽንኩርት:بصل',spice:'የካብሳ ቅመም:بهارات كبسة',oil:'ዘይት:زيت',salt:'ጨው:ملح',lentil:'ምስር:عدس',cumin:'ከሙን:كمون',ful:'ባቄላ (ፉል):فول',garlic:'ነጭ ሽንኩርት:ثوم',lemon:'ሎሚ:ليمون',flour:'ዱቄት:طحين',yeast:'እርሾ:خميرة',sugar:'ስኳር:سكر',water:'ውሃ:ماء'};
+const R=[
+['ካብሳ','كبسة','🍛',60,'መካከለኛ',0,'chicken rice tom on spice oil salt','ሽንኩርቱን በዘይት ያቁላሉ።|ዶሮውን፣ ቅመሙንና ቲማቲሙን ጨምረው ያብስሉ።|ውሃና ጨው ጨምረው ለ25 ደቂቃ ያፍሉ።|የታጠበውን ሩዝ ጨምረው በዝግ እሳት 20 ደቂቃ ያብስሉ።'],
+['ማንዲ','مندي','🍖',120,'ከባድ',1,'meat rice on spice oil salt','ሥጋውን በቅመምና ጨው ያሹ።|ለ90 ደቂቃ በምድጃ ቀስ ብሎ ይጋግሩ።|ሩዙን በሥጋው መረቅ ያብስሉ።|ሥጋውን ሩዙ ላይ አድርገው ያቅርቡ።'],
+['የምስር ሾርባ','شوربة عدس','🥣',35,'ቀላል',0,'lentil on tom cumin water salt','ምስሩን ይጠቡ።|ከሽንኩርትና ቲማቲም ጋር በውሃ 25 ደቂቃ ያብስሉ።|ይፍጩት።|ከሙንና ጨው ጨምረው ለ5 ደቂቃ ያሙቁ።'],
+['ፉል መደመስ','فول مدمس','🫘',20,'ቀላል',0,'ful tom garlic lemon cumin oil salt','ባቄላውን ከትንሽ ውሃ ጋር ያሙቁ።|በማንኪያ በከፊል ይጨፍልቁ።|ነጭ ሽንኩርት፣ ሎሚ፣ ከሙንና ጨው ይጨምሩ።|ቲማቲምና ዘይት ከላይ አድርገው በዳቦ ያቅርቡ።'],
+['ሉቃይማት','لقيمات','🍯',90,'መካከለኛ',1,'flour yeast sugar water salt oil','ዱቄት፣ እርሾ፣ ስኳር፣ ጨውና ለብ ያለ ውሃ ይቀላቅሉ።|ለ1 ሰዓት እንዲቦካ ይተዉት።|በትንንሹ በጋለ ዘይት ይጥበሱ።|በተምር ሽሮፕ ወይም ማር ያቅርቡ።']
+].map((r,i)=>({id:'r'+i,am:r[0],ar:r[1],ic:r[2],min:r[3],lvl:r[4],pro:!!r[5],ing:r[6].split(' '),steps:r[7].split('|')}));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let saved=load('saved',[]),done=load('done',{}),tab='home',cat='all',ing='',q='',open=null;
+const $=id=>document.getElementById(id);
+const say=(t,label='🔊 ስማ')=>`<button class="btn shrink-0" data-say="${t}" aria-label="${t} ስማ">${label}</button>`;
+const star=id=>`<button class="text-2xl text-gold" data-star="${id}" aria-label="አስቀምጥ" aria-pressed="${saved.includes(id)}">${saved.includes(id)?'★':'☆'}</button>`;
+const badge=x=>x.pro?'<span class="text-xs bg-gold text-gray-900 rounded-full px-2 py-0.5">🔒 Pro</span>':'';
+const phrase=p=>p.pro?`<button class="box w-full text-left flex justify-between" data-pro><b>${p.am}</b>${badge(p)}</button>`:
+`<article class="box"><div class="flex justify-between gap-2"><b>${p.am}</b>${star(p.id)}</div>
+<p class="ar text-2xl font-bold text-accent my-2" lang="ar">${p.ar}</p><p class="text-sm opacity-70 mb-3">${p.ph}</p>
+<div class="flex gap-2">${say(p.ar)}<button class="chip" data-copy="${p.ar}">ኮፒ</button></div></article>`;
+const recipe=r=>`<article class="box flex items-center gap-3"><button class="flex flex-1 items-center gap-3 text-left" data-open="${r.id}"><span class="text-4xl">${r.ic}</span><span><b class="block">${r.am} ${badge(r)}</b><span class="ar block text-lg text-accent">${r.ar}</span><span class="text-xs opacity-70">⏱ ${r.min} ደቂቃ, ${r.lvl}</span></span></button>${r.pro?'':star(r.id)}</article>`;
+const chips=(items,cur,attr)=>`<div class="flex gap-2 overflow-x-auto pb-1">${items.map(([k,v])=>`<button class="chip ${cur==k?'on':''}" data-${attr}="${k}">${v}</button>`).join('')}</div>`;
+const list=(a,f)=>a.length?a.map(f).join(''):'<p class="box text-center opacity-70">ምንም አልተገኘም። ሌላ ይሞክሩ።</p>';
+const h=t=>`<h2 class="font-extrabold text-lg pt-2">${t}</h2>`;
+function render(){
+ let o='';
+ if(q){const m=s=>s.toLowerCase().includes(q);
+  const ps=P.filter(p=>m(p.am+p.ar+p.ph+CATS[p.c])),rs=R.filter(r=>m(r.am+r.ar+r.ing.map(k=>I[k]).join()));
+  o=ps.length+rs.length?ps.map(phrase).join('')+rs.map(recipe).join(''):list([],phrase);
+ }else if(tab=='home'){
+  const day=Math.floor(Date.now()/864e5),free=P.filter(p=>!p.pro),fr=R.filter(r=>!r.pro);
+  o=chips([['k','ኩሽና'],['s','ግብይት'],['h','ሆስፒታል'],['c','ጽዳት'],['food','ምግቦች']],'','go')+h('የዛሬው ቃል')+phrase(free[day%free.length])+h('የዛሬው ምግብ')+recipe(fr[day%fr.length]);
+ }else if(tab=='words'){
+  o=chips([['all','ሁሉም'],...Object.entries(CATS).map(([k,v])=>[k,k=='w'?v+' 🔒':v])],cat,'cat')+list(P.filter(p=>cat=='all'?!p.pro:p.c==cat),phrase);
+ }else if(tab=='food'){
+  o=h('እጄ ላይ ያለኝ')+chips([['','ሁሉም'],['chicken','ዶሮ'],['rice','ሩዝ'],['meat','ስጋ'],['tom','ቲማቲም']],ing,'ing')+list(R.filter(r=>!ing||r.ing.includes(ing)),recipe);
+ }else{
+  const a=[...P.filter(p=>saved.includes(p.id)).map(phrase),...R.filter(r=>saved.includes(r.id)).map(recipe)];
+  o=h('የተመረጡ')+(a.join('')||'<p class="box text-center">እስካሁን ምንም አላስቀመጡም። ☆ ምልክቱን ይንኩ።</p>');
+ }
+ $('view').innerHTML=o;
+ $('nav').innerHTML=[['home','🏠','መነሻ'],['words','💬','ቃላት'],['food','🍲','ምግቦች'],['saved','★','የተመረጡ']].map(([k,i,n])=>`<button class="py-2 text-xs ${tab==k?'text-accent font-extrabold border-t-4 border-gold':'opacity-60 border-t-4 border-transparent'}" data-tab="${k}"><span class="block text-xl">${i}</span>${n}</button>`).join('');
+}
+const close='<button class="chip float-right" data-close>✕ ዝጋ</button>';
+function modal(html){$('sheet').innerHTML=html;$('modal').classList.replace('hidden','flex');document.body.style.overflow='hidden'}
+function shut(){open=null;$('modal').classList.replace('flex','hidden');document.body.style.overflow=''}
+function detail(r){open=r;const d=done[r.id]||[];
+ modal(`${close}<h2 class="text-2xl font-extrabold">${r.ic} ${r.am}</h2><p class="ar text-2xl text-accent">${r.ar}</p>${h('ግብዓቶች')}`+
+ r.ing.map(k=>{const[a,b]=I[k].split(':');return`<div class="box flex items-center gap-3"><span class="flex-1">${a}</span><span class="ar text-xl" lang="ar">${b}</span>${say(b,'🔊')}</div>`}).join('')+
+ h('አሠራር')+r.steps.map((s,i)=>`<label class="box flex gap-3"><input type="checkbox" class="peer w-5 h-5 shrink-0 accent-em" data-step="${i}" ${d[i]?'checked':''}><span class="peer-checked:line-through peer-checked:opacity-50">${i+1}. ${s}</span></label>`).join(''));
+}
+const upgrade=()=>{open=null;modal(`${close}<h2 class="text-2xl font-extrabold">🔒 ሙሉ ስሪት (Pro)</h2><p>በሙሉው ስሪት የሚያገኙት፦</p><ul class="list-disc pl-5 space-y-1"><li>የሥራ ቦታ ሐረጎች (ደመወዝ፣ ዕረፍት፣ ስልክ)</li><li>የማንዲ እና የሉቃይማት ሙሉ አሠራር</li></ul><p class="box">ክፍያ ገና አልተጀመረም።</p>`)};
+let tt;function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.add('hidden'),2500)}
+function speak(t){
+ if(!window.speechSynthesis)return toast('ይህ ስልክ ድምፅ አይደግፍም');
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.rate=.8;
+ const vs=speechSynthesis.getVoices(),v=vs.find(v=>v.lang.replace('_','-')=='ar-SA')||vs.find(v=>v.lang.startsWith('ar'));
+ if(v)u.voice=v;else if(vs.length)toast('ድምፅ ካልሰሙ የዓረብኛ ድምፅ በስልክዎ ቅንብር ይጫኑ');
+ speechSynthesis.speak(u);
+}
+function copy(t){
+ const old=()=>{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();toast(ok?'ተኮፒ ሆኗል':'ኮፒ አልተቻለም')};
+ navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('ተኮፒ ሆኗል'),old):old();
+}
+document.addEventListener('click',e=>{
+ if(e.target==$('modal'))return shut();
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if('say'in d)return speak(d.say);
+ if('copy'in d)return copy(d.copy);
+ if('close'in d)return shut();
+ if('pro'in d)return upgrade();
+ if('open'in d){const r=R.find(r=>r.id==d.open);return r.pro?upgrade():detail(r)}
+ if('cat'in d&&d.cat=='w'){cat='w';render();return upgrade()}
+ if('star'in d){saved=saved.includes(d.star)?saved.filter(x=>x!=d.star):[...saved,d.star];keep('saved',saved)}
+ else{if('tab'in d){tab=d.tab;scrollTo(0,0)}else if('cat'in d)cat=d.cat;else if('ing'in d)ing=d.ing;
+  else if('go'in d){if(d.go=='food')tab='food';else{tab='words';cat=d.go}}
+  q=$('q').value='';}
+ render();
+});
+document.addEventListener('change',e=>{if(open&&'step'in e.target.dataset){(done[open.id]=done[open.id]||[])[e.target.dataset.step]=e.target.checked;keep('done',done)}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')shut()});
+$('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
+render();
+</script>
+</body>
+</html>
